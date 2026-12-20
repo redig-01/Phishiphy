@@ -8,6 +8,8 @@ Phishiphy checks email inside Chrome. It does not send your messages, scan resul
 
 With auto-scan enabled, Phishiphy reads visible messages in Gmail and Outlook Web. It uses the subject and body, sender details, visible reply and relay information, attachment names, links, and indicators such as embedded forms. Manual scans read the text you paste into the popup.
 
+On supported webmail pages, Phishiphy detects changes in the open message and handles clicks on flagged links to show a warning before navigation. It does not keep a click log or a browsing history. If you choose to continue, your browser opens the destination, which may receive information from that visit.
+
 The [model and rules](extension/src/offscreen.js) run locally. The extension disables remote models and restricts extension page connections to its own resources in the [manifest](extension/manifest.json). It uses no analytics or advertising services.
 
 ## Limited Use

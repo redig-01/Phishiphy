@@ -40,6 +40,8 @@ A link says **example.org**, but its destination is **example.net**. Phishiphy s
 
 ## How it works
 
+The domain counts below describe this repository. The Chrome Web Store 2.0.2 package uses a smaller filter built from seven bundled domains. It omits external feeds and retains the same language model and structural checks.
+
 | Stage | What happens in Chrome |
 | :--- | :--- |
 | **01 &nbsp; Inspect** | [Inbox extraction](extension/src/content.js) collects the visible message, sender details, links, and attachment names. [Rules](extension/src/rules.js) compare domains, check for impersonation, and query a [local filter](extension/src/bloom.js) built from 149,092 domains. |
