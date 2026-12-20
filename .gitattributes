@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
+*.onnx binary
+*.wasm binary
+extension/src/lib/*.js linguist-vendored
+extension/src/lib/*.mjs linguist-vendored
+extension/model-chrome/** linguist-generated
+extension/data/threat-bloom.json linguist-generated

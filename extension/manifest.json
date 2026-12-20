@@ -1,0 +1,61 @@
+{
+  "manifest_version": 3,
+  "name": "Phishiphy",
+  "version": "2.0.0",
+  "minimum_chrome_version": "116",
+  "description": "100% offline phishing detection combining rule-based checks with a local calibrated DistilBERT model.",
+  "icons": {
+    "16": "icons/phishiphy-16.png",
+    "32": "icons/phishiphy-32.png",
+    "48": "icons/phishiphy-48.png",
+    "128": "icons/phishiphy-128.png"
+  },
+  "action": {
+    "default_popup": "src/main.html",
+    "default_icon": {
+      "16": "icons/phishiphy-16.png",
+      "32": "icons/phishiphy-32.png",
+      "48": "icons/phishiphy-48.png",
+      "128": "icons/phishiphy-128.png"
+    }
+  },
+  "permissions": [
+    "offscreen",
+    "storage"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/phishiphy-logo.svg",
+        "icons/phishiphy-logo-dark.svg"
+      ],
+      "matches": [
+        "https://mail.google.com/*",
+        "https://outlook.live.com/*",
+        "https://outlook.office.com/*",
+        "https://outlook.office365.com/*"
+      ]
+    }
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://mail.google.com/*",
+        "https://outlook.live.com/*",
+        "https://outlook.office.com/*",
+        "https://outlook.office365.com/*"
+      ],
+      "js": [
+        "src/content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; object-src 'self'"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "temperature": 1.3074,
+  "suspiciousThreshold": 0.42,
+  "phishingThreshold": 0.57,
+  "maxLength": 256
+}

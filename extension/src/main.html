@@ -1,0 +1,125 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Phishiphy</title>
+    <link rel="stylesheet" href="main.css">
+</head>
+<body>
+    <header>
+        <h1>
+            <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../icons/phishiphy-logo-dark.svg">
+                <img src="../icons/phishiphy-logo.svg" width="152" height="36" alt="Phishiphy">
+            </picture>
+        </h1>
+        <span id="model-status" role="status" class="loading">Starting scanner…</span>
+    </header>
+
+    <main>
+        <p id="model-error" role="alert"></p>
+        <div class="editor">
+            <textarea id="email-content" aria-label="Email text" placeholder="Paste email text here" spellcheck="false"></textarea>
+            <div class="empty" aria-hidden="true">
+                <svg viewBox="0 0 360 104" fill="none">
+                    <path class="wave-back" d="M0 48C62 34 113 98 197 65S304 43 360 61V104H0Z"/>
+                    <path class="wave-front" d="M0 66C89 95 98 29 192 60S314 78 360 55V104H0Z"/>
+                    <g stroke-linecap="round">
+                        <path d="M109 47h16m-9 7h12m109-7h13m-16 7h7" stroke="#83a7f2" stroke-width="2"/>
+                        <g transform="rotate(-8 180 53)">
+                            <path fill="#123aa7" d="M144 42l30-22q6-4 12 0l30 22v36h-72Z"/>
+                            <rect x="151" y="15" width="58" height="60" rx="6" fill="#fff" stroke="#a6c0fc" stroke-width="1.6"/>
+                            <image href="../icons/phishiphy-mark.svg" x="165" y="21" width="30" height="30"/>
+                            <path d="M144 42l36 22 36-22v35q0 6-6 6h-60q-6 0-6-6Z" fill="#3367ea"/>
+                            <path d="M145 81l30-23q5-4 10 0l30 23q-1 3-6 3h-58q-5 0-6-3Z" fill="#1946cf"/>
+                        </g>
+                    </g>
+                    <path fill="var(--sea)" d="M0 74C75 93 107 61 184 77S291 94 360 64V104H0Z"/>
+                    <path d="M99 74Q140 67 184 77T271 85" stroke="#0bc291" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>
+                <strong>Paste an email to check it</strong>
+                <span>Include the subject and message body</span>
+            </div>
+            <div class="editor-tools" hidden>
+                <span id="scan-hint"></span>
+                <button id="clear-input" type="button">Clear</button>
+            </div>
+        </div>
+        <button id="scan-now" type="button" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M2 12h20"/></svg>
+            <span>Scan email</span>
+        </button>
+        <section id="result-card" aria-labelledby="extension-results" hidden>
+            <div class="report">
+                <div class="result-header">
+                    <div>
+                        <h2 id="extension-results" tabindex="-1"></h2>
+                        <p id="next-step"></p>
+                    </div>
+                    <div class="meter">
+                        <svg viewBox="0 0 72 72" aria-hidden="true">
+                            <circle cx="36" cy="36" r="32"/>
+                            <circle id="risk-bar" cx="36" cy="36" r="32" pathLength="100"/>
+                        </svg>
+                        <strong id="result-meta"></strong>
+                        <span>risk</span>
+                    </div>
+                </div>
+                <ul id="extension-explanation"></ul>
+                <small id="result-source"></small>
+            </div>
+            <div class="result-actions">
+                <button id="edit-email" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1Zm10-10 4 4"/></svg>
+                    Edit email
+                </button>
+                <button id="new-scan" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>
+                    New scan
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <section class="settings" aria-label="Settings">
+        <label for="auto-scan-toggle">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 2 6 3 9 3v6c0 5-4 9-9 11-5-2-9-6-9-11V5c3 0 6-1 9-3Z"/><path d="m8 12 3 3 5-6"/></svg>
+            <span>Auto-scan<small>Gmail and Outlook Web</small></span>
+            <input type="checkbox" role="switch" id="auto-scan-toggle" disabled>
+        </label>
+        <details>
+            <summary>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 9h18M3 15h18"/></svg>
+                Trusted domains
+                <span id="allowlist-count" hidden>0</span>
+                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </summary>
+            <form>
+                <input type="text" id="allowlist-input" aria-label="Domain to trust" placeholder="example.com" autocomplete="off" spellcheck="false" required>
+                <button id="allowlist-add">Add</button>
+            </form>
+            <p id="allowlist-error" role="alert"></p>
+            <ul id="allowlist-items"></ul>
+        </details>
+        <details id="feedback-panel">
+            <summary>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4Z"/></svg>
+                Local feedback
+                <span id="feedback-count" hidden>0</span>
+                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </summary>
+            <div class="feedback-actions">
+                <button id="feedback-export" type="button" class="remove-domain">Export JSON</button>
+                <button id="feedback-clear" type="button" class="remove-domain">Clear</button>
+            </div>
+            <ul id="feedback-items"></ul>
+        </details>
+        <p id="settings-error" role="alert"></p>
+    </section>
+    <footer>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>
+        Emails stay on this device
+    </footer>
+    <script src="main.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+torch
+transformers
+datasets
+accelerate
+scikit-learn
+joblib
+onnx
+onnxruntime
+scipy
+numpy
+pytest
