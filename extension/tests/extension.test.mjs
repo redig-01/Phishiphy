@@ -314,7 +314,10 @@ test("offline threat Bloom filter detects known phishing hosts and skips officia
 
 test("manifest, brand icons, and slim WASM runtime files are intact", () => {
     assert.equal(manifest.manifest_version, 3);
-    assert.equal(manifest.version, "2.0.0");
+    const readPackage = file => JSON.parse(fs.readFileSync(path.join(extRoot, file), "utf8"));
+    assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+    assert.equal(manifest.version, readPackage("package.json").version);
+    assert.equal(manifest.version, readPackage("package-lock.json").packages[""].version);
     assert.equal(manifest.minimum_chrome_version, "116");
     assert.equal(manifest.host_permissions, undefined);
     assert.ok(manifest.web_accessible_resources[0].resources.includes("icons/phishiphy-logo-dark.svg"));

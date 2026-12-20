@@ -12,6 +12,10 @@ This folder is a loadable Manifest V3 extension. The [manifest](manifest.json) s
 4. [offscreen.js](src/offscreen.js) keeps the model available between scans. Hard blocks can skip inference. For longer text, the model reads up to two windows, so it may miss text in the middle.
 5. [scoring.js](src/scoring.js) applies temperature scaling, combines structural signals with wording and context, and returns a verdict. The [bundled calibration](data/calibration.json) sets the Suspicious threshold at 42 and Phishing at 57 on the 0–100 scale.
 
+## Local records
+
+[private-storage.js](src/private-storage.js) accepts only correction type, verdict and risk score for feedback. On upgrade it migrates legacy arrays before the worker handles storage requests. Feedback and trusted domains use separate AES-GCM records with fresh IVs and field-specific authenticated data. The extension keeps its non-extractable key in IndexedDB in the same browser profile. Exports contain only the three feedback fields in plain JSON.
+
 ## Runtime files
 
 | Path | Contents |

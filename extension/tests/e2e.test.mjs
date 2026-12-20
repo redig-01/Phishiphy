@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
-const extDir = path.resolve(testDir, "..");
+const extDir = path.resolve(process.env.PHISHIPHY_TEST_DIR || path.join(testDir, ".."));
 
 const CHROME_CANDIDATES = [
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
@@ -242,6 +242,62 @@ async function main() {
         console.log("Test 4 (Popup):", { popupVerdict, fbCount });
         assert.equal(popupVerdict?.trim(), "Phishing");
         assert.equal(fbCount?.trim(), "1");
+
+        // Check the actual persistence and export boundaries, not just the UI.
+        const state = () => popup.evaluate(() => chrome.storage.local.get(null));
+        const request = message => popup.evaluate(m => chrome.runtime.sendMessage(m), message);
+        const initial = await state();
+        assert.equal(initial.feedbackLog.version, 1);
+        assert.equal(initial.feedbackLog.iv.length, 12);
+        assert.ok(initial.feedbackLog.data.length > 16);
+        const expected = [{ feedbackType: "false_positive", verdict: "PHISHING", risk: 95 }];
+        assert.deepEqual((await request({ type: "GET_FEEDBACK" })).feedbackLog, expected);
+        await popup.locator("#feedback-panel summary").click();
+        const downloaded = popup.waitForEvent("download");
+        await popup.click("#feedback-export");
+        const download = await downloaded;
+        assert.deepEqual(JSON.parse(fs.readFileSync(await download.path(), "utf8")), expected);
+        await popup.click("#feedback-clear");
+        await popup.locator("#feedback-count").waitFor({ state: "hidden" });
+        assert.equal((await state()).feedbackLog, undefined);
+
+        // Re-create a pre-2.0.2 install using synthetic data only. Run the same
+        // migration as the worker in another extension context to test key reuse.
+        const migrated = await popup.evaluate(async () => {
+            const storage = await import("./private-storage.js");
+            await chrome.storage.local.set({
+                autoScanEnabled: false,
+                allowlist: ["Trusted.example", "trusted.example"],
+                feedbackLog: [{
+                    feedbackType: "false_negative", verdict: "SAFE", risk: 8,
+                    senderDomain: "secret.example", reasons: ["private text"],
+                    timestamp: "2026-12-19", source: "private source",
+                }, { verdict: "private text", risk: 12, feedbackType: "false_positive" }],
+            });
+            await storage.migrateLocalData();
+            const once = await chrome.storage.local.get(null);
+            await storage.migrateLocalData();
+            return [once, await chrome.storage.local.get(null)];
+        });
+        assert.deepEqual(migrated[0], migrated[1]);
+        assert.equal(migrated[0].autoScanEnabled, false);
+        assert.equal(migrated[0].allowlist.version, 1);
+        assert.equal(migrated[0].feedbackLog.version, 1);
+        assert.doesNotMatch(JSON.stringify(migrated), /private|secret|trusted|example|false_negative/i);
+        const safe = { feedbackType: "false_negative", verdict: "SAFE", risk: 8 };
+        assert.deepEqual((await request({ type: "GET_FEEDBACK" })).feedbackLog, [safe]);
+        assert.deepEqual((await request({ type: "GET_SETTINGS" })).allowlist, ["trusted.example"]);
+        const saves = await Promise.all([1, 2].map(risk => request({
+            type: "SAVE_FEEDBACK", entry: { ...safe, risk, reasons: ["private"], senderDomain: "secret.example" },
+        })));
+        assert.ok(saves.every(s => s.ok));
+        assert.notDeepEqual((await state()).feedbackLog.iv, migrated[0].feedbackLog.iv);
+        const records = (await request({ type: "GET_FEEDBACK" })).feedbackLog;
+        assert.deepEqual(records.sort((a,b) => a.risk - b.risk), [{ ...safe, risk: 1 }, { ...safe, risk: 2 }, safe]);
+        await request({ type: "REMOVE_ALLOWLIST_DOMAIN", domain: "trusted.example" });
+        await request({ type: "CLEAR_FEEDBACK" });
+        assert.deepEqual(await state(), { autoScanEnabled: false });
+        console.log("Encrypted storage, upgrade, concurrent saves, export and clearing passed.");
 
         assert.equal(consoleErrors.length, 0, `Unexpected browser console errors:\n${consoleErrors.join("\n")}`);
         console.log("ALL 4 PLAYWRIGHT E2E TESTS PASSED!");

@@ -240,6 +240,7 @@ p[role=alert] { color: light-dark(#b52638, #ff94a1); font-size: 13px; margin: 0 
 #allowlist-items, #feedback-items { padding: 0; max-height: 132px; overflow-y: auto; margin: 0 0 12px; }
 #allowlist-items li, #feedback-items li { padding: 4px 0; gap: 8px; overflow-wrap: anywhere; font-size: 12.5px; }
 #feedback-items li { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); }
+.feedback-note { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
 .feedback-actions { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 8px; }
 footer {
     justify-content: center;

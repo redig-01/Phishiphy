@@ -4,7 +4,7 @@
     const MODAL_ATTR = "data-phishiphy-modal";
     const LINK_GUARD_ATTR = "data-phishiphy-guarded";
     const EMAIL_REGEX = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
-    let autoScanEnabled = true;
+    let autoScanEnabled = false;
     let debounceTimer = null;
     let scannedFingerprints = new WeakMap();
     const guardedLinks = new WeakMap();
@@ -431,21 +431,19 @@
 
         const footerActions = element("div", "", "footer-actions");
 
-        // Phase 4 local-only feedback button (stored strictly in chrome.storage.local)
+        // Send only structured feedback. Keep message details in the visible result.
         const isFlagged = result.verdict !== "SAFE";
         const feedbackBtn = element("button", isFlagged ? "Not phishing" : "Report missed", "feedback-btn");
+        feedbackBtn.title = "Save only the correction, verdict and score on this device";
         feedbackBtn.addEventListener("click", async () => {
             feedbackBtn.disabled = true;
             try {
                 const resp = await chrome.runtime.sendMessage({
                     type: "SAVE_FEEDBACK",
                     entry: {
-                        senderDomain: result.senderDomain || "",
                         verdict: result.verdict,
                         risk: result.risk,
-                        source: result.source,
                         feedbackType: isFlagged ? "false_positive" : "false_negative",
-                        reasons: (result.reasons || []).slice(0, 3),
                     },
                 });
                 if (!resp?.ok) throw new Error();

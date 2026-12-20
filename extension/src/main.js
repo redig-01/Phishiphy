@@ -120,8 +120,7 @@ function renderFeedback(entries) {
     for (const entry of latestFeedback.slice(0, 10)) {
         const row = document.createElement("li");
         const label = document.createElement("span");
-        const tag = entry.feedbackType === "false_negative" ? "Missed" : "False pos";
-        label.textContent = `${tag}: ${entry.senderDomain || "pasted email"}`;
+        label.textContent = entry.feedbackType === "false_negative" ? "Missed" : "False positive";
         const meta = document.createElement("small");
         meta.textContent = `${entry.verdict} ${entry.risk}%`;
         row.append(label, meta);
@@ -134,7 +133,9 @@ async function loadFeedback() {
         const response = await request({ type: "GET_FEEDBACK" });
         renderFeedback(response.feedbackLog);
     } catch {
+        settingsError.textContent = "Unable to read local feedback.";
         renderFeedback([]);
+        feedbackClear.disabled = false;
     }
 }
 

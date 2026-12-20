@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Phishiphy",
-  "version": "2.0.0",
+  "version": "2.0.2",
   "minimum_chrome_version": "116",
   "description": "100% offline phishing detection combining rule-based checks with a local calibrated DistilBERT model.",
   "icons": {

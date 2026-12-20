@@ -1,26 +1,66 @@
+import { feedbackRecord, migrateLocalData, normalizeDomain, seal, unseal } from "./private-storage.js";
+
 const OFFSCREEN_PATH = "src/offscreen.html";
 let creatingOffscreen = null;
 
-function normalizeDomain(rawDomain) {
-    const cleaned = (rawDomain || "").trim().toLowerCase()
-        .replace(/^https?:\/\//, "")
-        .replace(/\/.*$/, "")
-        .replace(/^www\./, "");
-    return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(cleaned) ? cleaned : "";
+// Serialize storage changes across inbox tabs, popup actions and upgrades.
+let pending = Promise.resolve();
+let migrated = false;
+function withStorage(action) {
+    const result = pending.then(async () => {
+        if (!migrated) {
+            await migrateLocalData();
+            migrated = true;
+        }
+        return action();
+    });
+    pending = result.catch(() => {});
+    return result;
 }
 
+function upgrade() {
+    withStorage(() => {}).catch(() => console.warn("Local data migration will retry on next use."));
+}
+chrome.runtime.onInstalled.addListener(upgrade);
+chrome.runtime.onStartup.addListener(upgrade);
+
 async function getSettings() {
-    const stored = await chrome.storage.local.get({
-        allowlist: [],
-        autoScanEnabled: true,
-    });
-    const allowlist = Array.isArray(stored.allowlist)
-        ? [...new Set(stored.allowlist.map(normalizeDomain).filter(Boolean))]
-        : [];
+    const data = await chrome.storage.local.get(["autoScanEnabled", "allowlist"]);
     return {
-        allowlist,
-        autoScanEnabled: Boolean(stored.autoScanEnabled),
+        allowlist: await unseal("allowlist", data.allowlist),
+        autoScanEnabled: data.autoScanEnabled !== false,
     };
+}
+
+async function updateDomain(message) {
+    const domain = normalizeDomain(message.domain);
+    if (!domain) throw new Error("Enter a valid domain such as example.com");
+    const settings = await getSettings();
+    const domains = new Set(settings.allowlist);
+    if (message.type === "ADD_ALLOWLIST_DOMAIN") domains.add(domain);
+    else domains.delete(domain);
+    const allowlist = [...domains].sort();
+    if (allowlist.length) {
+        await chrome.storage.local.set({ allowlist: await seal("allowlist", allowlist) });
+    } else {
+        await chrome.storage.local.remove("allowlist");
+    }
+    return { allowlist };
+}
+
+async function feedback(message) {
+    if (message.type === "CLEAR_FEEDBACK") {
+        await chrome.storage.local.remove("feedbackLog");
+        return { feedbackLog: [] };
+    }
+    const stored = await chrome.storage.local.get("feedbackLog");
+    const feedbackLog = await unseal("feedbackLog", stored.feedbackLog);
+    if (message.type === "GET_FEEDBACK") return { feedbackLog };
+    const record = feedbackRecord(message.entry);
+    if (!record) throw new Error("Invalid feedback");
+    const updated = [record, ...feedbackLog].slice(0, 100);
+    await chrome.storage.local.set({ feedbackLog: await seal("feedbackLog", updated) });
+    return {};
 }
 
 async function ensureOffscreenDocument() {
@@ -54,7 +94,7 @@ async function sendToOffscreen(type, payload = {}) {
     });
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!message || message.target === "offscreen") {
         return false;
     }
@@ -66,85 +106,44 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         return true;
     }
 
+    const fromPopup = sender.url === chrome.runtime.getURL("src/main.html");
+    if (!fromPopup && ["GET_FEEDBACK", "CLEAR_FEEDBACK", "SET_AUTO_SCAN", "REMOVE_ALLOWLIST_DOMAIN"].includes(message.type)) {
+        sendResponse({ ok: false, error: "Open the Phishiphy popup to manage settings." });
+        return false;
+    }
+
+    function respond(action) {
+        withStorage(action)
+            .then(data => sendResponse({ ok: true, ...data }))
+            .catch(error => sendResponse({ ok: false, error: error.message || String(error) }));
+        return true;
+    }
+
     if (message.type === "GET_SETTINGS") {
-        getSettings()
-            .then(settings => sendResponse({ ok: true, ...settings }))
-            .catch(error => sendResponse({ ok: false, error: error.message || String(error) }));
-        return true;
+        return respond(async () => {
+            const settings = await getSettings();
+            return fromPopup ? settings : { autoScanEnabled: settings.autoScanEnabled };
+        });
     }
-
     if (message.type === "SET_AUTO_SCAN") {
-        chrome.storage.local.set({ autoScanEnabled: Boolean(message.enabled) })
-            .then(() => sendResponse({ ok: true, autoScanEnabled: Boolean(message.enabled) }))
-            .catch(error => sendResponse({ ok: false, error: error.message || String(error) }));
-        return true;
+        return respond(async () => {
+            const autoScanEnabled = Boolean(message.enabled);
+            await chrome.storage.local.set({ autoScanEnabled });
+            return { autoScanEnabled };
+        });
     }
-
-    if (message.type === "ADD_ALLOWLIST_DOMAIN") {
-        const domain = normalizeDomain(message.domain);
-        if (!domain) {
-            sendResponse({ ok: false, error: "Enter a valid domain such as example.com" });
-            return false;
-        }
-        getSettings()
-            .then(async settings => {
-                const updated = [...new Set([...settings.allowlist, domain])].sort();
-                await chrome.storage.local.set({ allowlist: updated });
-                sendResponse({ ok: true, allowlist: updated });
-            })
-            .catch(error => sendResponse({ ok: false, error: error.message || String(error) }));
-        return true;
+    if (message.type === "ADD_ALLOWLIST_DOMAIN" || message.type === "REMOVE_ALLOWLIST_DOMAIN") {
+        return respond(async () => {
+            const settings = await updateDomain(message);
+            return fromPopup ? settings : {};
+        });
     }
-
-    if (message.type === "REMOVE_ALLOWLIST_DOMAIN") {
-        const domain = normalizeDomain(message.domain);
-        getSettings()
-            .then(async settings => {
-                const updated = settings.allowlist.filter(entry => entry !== domain);
-                await chrome.storage.local.set({ allowlist: updated });
-                sendResponse({ ok: true, allowlist: updated });
-            })
-            .catch(error => sendResponse({ ok: false, error: error.message || String(error) }));
-        return true;
-    }
-
-    if (message.type === "SAVE_FEEDBACK") {
-        const entry = message.entry || {};
-        const record = {
-            timestamp: new Date().toISOString(),
-            senderDomain: normalizeDomain(entry.senderDomain),
-            verdict: String(entry.verdict || ""),
-            risk: Number.isFinite(entry.risk) ? Math.max(0, Math.min(100, Math.round(entry.risk))) : 0,
-            source: String(entry.source || ""),
-            feedbackType: entry.feedbackType === "false_negative" ? "false_negative" : "false_positive",
-            reasons: Array.isArray(entry.reasons) ? entry.reasons.slice(0, 3).map(String) : [],
-        };
-        chrome.storage.local.get({ feedbackLog: [] })
-            .then(async stored => {
-                const updated = [record, ...(Array.isArray(stored.feedbackLog) ? stored.feedbackLog : [])].slice(0, 100);
-                await chrome.storage.local.set({ feedbackLog: updated });
-                sendResponse({ ok: true, feedbackLog: updated });
-            })
-            .catch(error => sendResponse({ ok: false, error: error.message || String(error) }));
-        return true;
-    }
-
-    if (message.type === "GET_FEEDBACK") {
-        chrome.storage.local.get({ feedbackLog: [] })
-            .then(stored => sendResponse({ ok: true, feedbackLog: Array.isArray(stored.feedbackLog) ? stored.feedbackLog : [] }))
-            .catch(error => sendResponse({ ok: false, error: error.message || String(error) }));
-        return true;
-    }
-
-    if (message.type === "CLEAR_FEEDBACK") {
-        chrome.storage.local.set({ feedbackLog: [] })
-            .then(() => sendResponse({ ok: true, feedbackLog: [] }))
-            .catch(error => sendResponse({ ok: false, error: error.message || String(error) }));
-        return true;
+    if (["SAVE_FEEDBACK", "GET_FEEDBACK", "CLEAR_FEEDBACK"].includes(message.type)) {
+        return respond(() => feedback(message));
     }
 
     if (message.type === "SCAN_EMAIL") {
-        getSettings()
+        withStorage(getSettings)
             .then(settings =>
                 sendToOffscreen("SCAN_EMAIL", {
                     rawEmail: message.rawEmail || "",

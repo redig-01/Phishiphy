@@ -46,7 +46,7 @@ A link says **example.org**, but its destination is **example.net**. Phishiphy s
 | **02 &nbsp; Read** | Clear threats can skip inference. For other messages, [an offscreen document](extension/src/offscreen.js) runs an INT8 DistilBERT model through ONNX Runtime Web. Long emails use up to two text windows. |
 | **03 &nbsp; Explain** | [Scoring](extension/src/scoring.js) combines the calibrated model output with rule signals and sender context. The popup and inbox show **Safe**, **Suspicious**, or **Phishing** with reasons. |
 
-**What stays on your device?** Chrome stores your settings, trusted domains, and up to 100 optional feedback entries. Saved reasons can include a short excerpt. You can export or clear them under **Local feedback**. [Read the privacy policy →](PRIVACY.md)
+**What stays on your device?** Phishiphy encrypts trusted domains and up to 100 optional feedback entries. Each entry keeps only the correction type, verdict, and score. You can clear them or export an unencrypted JSON file under **Local feedback**. [Read the privacy policy →](PRIVACY.md)
 
 ## Evaluation
 
